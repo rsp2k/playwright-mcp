@@ -36,3 +36,31 @@ test('do not falsely advertise user agent as a test driver', async ({ client, se
     },
   })).toContainTextContent('webdriver: false');
 });
+
+for (const how of ['flag', 'env'] as const) {
+  test(`--advertise-automation lets the page see a test driver (${how})`, async ({ startClient, server, mcpBrowser }) => {
+    test.skip(mcpBrowser === 'firefox');
+    test.skip(mcpBrowser === 'webkit');
+    server.route('/', (req, res) => {
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      res.end(`
+        <body></body>
+        <script>
+          document.body.textContent = 'webdriver: ' + navigator.webdriver;
+        </script>
+      `);
+    });
+
+    if (how === 'env')
+      process.env.PLAYWRIGHT_MCP_ADVERTISE_AUTOMATION = '1';
+    try {
+      const { client } = await startClient(how === 'flag' ? { args: ['--advertise-automation'] } : {});
+      expect(await client.callTool({
+        name: 'browser_navigate',
+        arguments: { url: server.PREFIX },
+      })).toContainTextContent('webdriver: true');
+    } finally {
+      delete process.env.PLAYWRIGHT_MCP_ADVERTISE_AUTOMATION;
+    }
+  });
+}
