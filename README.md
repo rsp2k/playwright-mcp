@@ -154,6 +154,10 @@ Playwright MCP server supports following arguments. They can be provided in the 
   --allowed-origins <origins>     semicolon-separated list of origins to allow
                                   the browser to request. Default is to allow
                                   all.
+  --advertise-automation          let pages see the browser is automated
+                                  (navigator.webdriver is true), as stock
+                                  Playwright does. Off by default, matching
+                                  upstream, which hides it.
   --artifact-dir <path>           path to the directory for centralized artifact
                                   storage with session-specific subdirectories.
   --blocked-origins <origins>     semicolon-separated list of origins to block
@@ -164,6 +168,12 @@ Playwright MCP server supports following arguments. They can be provided in the 
   --block-service-workers         block service workers
   --browser <browser>             browser or chrome channel to use, possible
                                   values: chrome, firefox, webkit, msedge.
+  --browser-arg <arg>             additional argument to pass through to the
+                                  browser process on launch. Repeatable (use
+                                  once per argument). Example:
+                                  --browser-arg=--class=MyWindowClass
+                                  --browser-arg=--force-color-profile=srgb
+                                  (default: [])
   --caps <caps>                   comma-separated list of additional
                                   capabilities to enable, possible values:
                                   vision, pdf.
@@ -723,6 +733,12 @@ http.createServer(async (req, res) => {
     - `slowMo` (number, optional): Slow down operations by specified milliseconds (helps with visual tracking)
     - `devtools` (boolean, optional): Open browser with DevTools panel open (Chromium only)
     - `args` (array, optional): Additional browser launch arguments for UI customization (e.g., ["--force-color-profile=srgb", "--disable-features=VizDisplayCompositor"])
+    - `hostMappings` (array, optional): Override DNS resolution for specific hostnames. The browser still sends the original hostname in the Host header and TLS SNI; the TCP connection goes to the mapped target. Use this when you need the effect of a custom Host header, since Chromium does not let the Host header be set directly via header-override APIs. hostMappings and hostExcludes together form one complete rule; providing one without the other drops the other's prior value. Pass [] to clear.
+    - `hostExcludes` (array, optional): Hostnames to bypass host-mapping rules (e.g. ["localhost"]). Companion to hostMappings; see its note about preserving prior values.
+    - `ignoreHttpsErrors` (boolean, optional): Accept self-signed or otherwise invalid HTTPS certificates. Sets Playwright's native context.ignoreHTTPSErrors.
+    - `disableWebSecurity` (boolean, optional): Disable same-origin policy and related web-platform security checks (equivalent to chromium --disable-web-security + --disable-site-isolation-trials). May require isolated/incognito mode to take effect. Dangerous: only for controlled testing.
+    - `executablePath` (string, optional): Path to a specific chromium/chrome binary. Overrides playwright-core's bundled download. Example: "/ms-playwright-host/chromium-1248/chrome-linux64/chrome" gives you Chrome 156 for WebMCP work. Empty string clears the override and falls back to the bundled browser.
+    - `channel` (string, optional): Browser channel to use: "chrome", "chrome-beta", "chrome-canary", "chrome-dev", "msedge", "msedge-beta", etc. Requires that channel to be installed system-wide. Playwright ignores this when executablePath is also set. Empty string clears the override.
   - Read-only: **false**
 
 <!-- NOTE: This has been generated via update-readme.js -->
@@ -1333,6 +1349,15 @@ Full API: See MODEL-COLLABORATION-API.md
 
 <!-- NOTE: This has been generated via update-readme.js -->
 
+- **browser_set_certificate_validation**
+  - Title: Accept or reject invalid HTTPS certificates
+  - Description: Toggle whether the browser rejects self-signed or otherwise invalid HTTPS certificates. Routes through Playwright's native context.ignoreHTTPSErrors (cleaner than chromium's --ignore-certificate-errors flag). Triggers a browser restart.
+  - Parameters:
+    - `enabled` (boolean): true: validate HTTPS certificates (default, secure). false: accept self-signed and otherwise invalid certs.
+  - Read-only: **false**
+
+<!-- NOTE: This has been generated via update-readme.js -->
+
 - **browser_set_cookie**
   - Title: Set a browser cookie
   - Description: Set a cookie with specified name, value, and optional attributes. Requires either url or domain+path.
@@ -1417,6 +1442,16 @@ Full API: See MODEL-COLLABORATION-API.md
 
 <!-- NOTE: This has been generated via update-readme.js -->
 
+- **browser_set_host_mappings**
+  - Title: Override DNS to simulate a custom Host header
+  - Description: Make the browser connect to <target> while still sending <hostname> in the Host header, TLS SNI, and URL bar. Use this when you need the effect of a custom Host header, since Chromium does not let the Host header be set directly via page.setExtraHTTPHeaders or route.continue (it is on the reserved-header list). Common use: hitting a vhost at a backend IP instead of its public FQDN. Triggers a browser restart. Each call replaces all prior mappings.
+  - Parameters:
+    - `mappings` (array): Complete list of MAP rules. Each call replaces all prior mappings (sticky semantics). Pass [] to clear.
+    - `excludes` (array, optional): Hostnames to bypass mapping (e.g. ["localhost"])
+  - Read-only: **false**
+
+<!-- NOTE: This has been generated via update-readme.js -->
+
 - **browser_set_network_conditions**
   - Title: Set network throttling conditions
   - Description: Simulate slow network conditions using Chrome DevTools Protocol. Choose from presets or specify custom values.
@@ -1449,6 +1484,16 @@ Full API: See MODEL-COLLABORATION-API.md
 
 <!-- NOTE: This has been generated via update-readme.js -->
 
+- **browser_set_proxy**
+  - Title: Route browser traffic through an HTTP/SOCKS proxy
+  - Description: Configure an outbound proxy for all browser requests. Supports HTTP and SOCKS. Triggers a browser restart. Pass an empty server string to clear.
+  - Parameters:
+    - `server` (string): Proxy server URL, e.g. "http://proxy.example.com:3128" or "socks5://127.0.0.1:1080". Empty string clears the proxy.
+    - `bypass` (string, optional): Comma-separated hostnames to bypass the proxy (e.g. ".example.com,localhost")
+  - Read-only: **false**
+
+<!-- NOTE: This has been generated via update-readme.js -->
+
 - **browser_set_recording_mode**
   - Title: Set video recording mode
   - Description: Configure intelligent video recording behavior for professional demo videos. Choose from continuous recording, smart auto-pause/resume, action-only capture, or segmented recording. Smart mode is recommended for marketing demos as it eliminates dead time automatically.
@@ -1469,6 +1514,15 @@ Full API: See MODEL-COLLABORATION-API.md
     - `type` (string): Storage type: "local" for localStorage, "session" for sessionStorage
     - `key` (string): Storage key
     - `value` (string): Storage value (will be stored as string)
+  - Read-only: **false**
+
+<!-- NOTE: This has been generated via update-readme.js -->
+
+- **browser_set_web_security**
+  - Title: Enforce or bypass same-origin policy
+  - Description: Toggle the browser's same-origin policy and related web-platform security checks. Disabling allows cross-origin requests without CORS, cross-frame scripting, and similar. Equivalent to chromium --disable-web-security + --disable-site-isolation-trials. May require isolated/incognito mode to take effect. Triggers a browser restart. Only for controlled testing — leaves the browser open to any site's JS.
+  - Parameters:
+    - `enabled` (boolean): true: enforce same-origin policy (default, secure). false: disable, allowing cross-origin fetches/iframes to bypass CORS and site isolation.
   - Read-only: **false**
 
 <!-- NOTE: This has been generated via update-readme.js -->
@@ -1595,6 +1649,42 @@ Full API: See MODEL-COLLABORATION-API.md
     - `origin` (string, optional): Wait for notification from this origin
     - `timeout` (number, optional): Maximum time to wait in milliseconds (default: 30000)
   - Read-only: **true**
+
+<!-- NOTE: This has been generated via update-readme.js -->
+
+- **browser_webmcp_call**
+  - Title: Invoke a WebMCP tool on the current page
+  - Description: Looks up the named tool via document.modelContext.getTools(), then invokes it with document.modelContext.executeTool(tool, input). Chromium's executeTool takes the tool OBJECT, not its name; we handle that lookup page-side so the caller passes just the name. Returns the tool's raw result (usually a JSON string, parsed if possible).
+  - Parameters:
+    - `name` (string): Tool name as returned by browser_webmcp_list
+    - `input` (object, optional): Tool input payload matching the tool's inputSchema. Omit or pass {} for parameter-less tools.
+  - Read-only: **false**
+
+<!-- NOTE: This has been generated via update-readme.js -->
+
+- **browser_webmcp_events**
+  - Title: Read buffered WebMCP events
+  - Description: Returns events captured since browser_webmcp_watch was called. Call browser_webmcp_watch first. Events outlive page reloads only if you re-watch after navigation (window globals reset on cross-document nav).
+  - Parameters:
+    - `clear` (boolean, optional): Clear the buffer after reading (default true)
+  - Read-only: **true**
+
+<!-- NOTE: This has been generated via update-readme.js -->
+
+- **browser_webmcp_list**
+  - Title: List WebMCP tools exposed by the current page
+  - Description: Returns the tools the current page has registered via document.modelContext.registerTool (imperative) or declared as a tool-annotated HTML form (declarative). Both appear here; declarative tools surface via the same getTools() call. Reads page-side to preserve annotations (Playwright's wrapper drops them). Flags consequentialHint tools prominently since those indicate irreversible actions. Soft-warns on tools that exceed Chrome's secure-tools character budgets. Requires Chromium 146+ with WebMCP enabled; use browser_status to verify capability.
+  - Parameters:
+    - `fromOrigins` (array, optional): Also include tools registered by pages at these cross-origins. Default is same-origin only. Both the current origin and listed origins must be secure (HTTPS or localhost); listed origins must have called registerTool with { exposedTo: [<current-origin>] } to opt in.
+  - Read-only: **true**
+
+<!-- NOTE: This has been generated via update-readme.js -->
+
+- **browser_webmcp_watch**
+  - Title: Start watching WebMCP toolchange and toolactivated events
+  - Description: Installs a listener on document.modelContext that buffers toolchange (tools registered/unregistered), toolactivated (tool invoked), and toolcancel (invocation cancelled mid-flight) events to window.__webmcpEvents. Covers all three events Chrome 156 exposes via ontoolchange/ontoolactivated/ontoolcancel. Idempotent — calling twice does not install twice. Drain the buffer with browser_webmcp_events. Makes WebMCP demos self-evidencing by proving tool calls really happened.
+  - Parameters: None
+  - Read-only: **false**
 
 </details>
 

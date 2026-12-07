@@ -31,6 +31,7 @@ program
     .version('Version ' + packageJSON.version)
     .name(packageJSON.name)
     .option('--allowed-origins <origins>', 'semicolon-separated list of origins to allow the browser to request. Default is to allow all.', semicolonSeparatedList)
+    .option('--advertise-automation', 'let pages see the browser is automated (navigator.webdriver is true), as stock Playwright does. Off by default, matching upstream, which hides it.')
     .option('--artifact-dir <path>', 'path to the directory for centralized artifact storage with session-specific subdirectories.')
     .option('--blocked-origins <origins>', 'semicolon-separated list of origins to block the browser from requesting. Blocklist is evaluated before allowlist. If used without the allowlist, requests not matching the blocklist are still allowed.', semicolonSeparatedList)
     .option('--block-service-workers', 'block service workers')

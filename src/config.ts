@@ -22,7 +22,12 @@ import { sanitizeForFilePath } from './tools/utils.js';
 import type { Config, ToolCapability } from '../config.js';
 import type { BrowserContextOptions, LaunchOptions } from 'playwright';
 
+// assistantMode is a Playwright launch option missing from the public
+// LaunchOptions type; see the --advertise-automation note below.
+type AssistantLaunchOptions = LaunchOptions & { assistantMode?: boolean };
+
 export type CLIOptions = {
+  advertiseAutomation?: boolean;
   allowedOrigins?: string[];
   artifactDir?: string;
   blockedOrigins?: string[];
@@ -156,6 +161,14 @@ export function configFromCLIOptions(cliOptions: CLIOptions): Config {
   if (cliOptions.headless !== undefined)
     launchOptions.headless = cliOptions.headless;
 
+  // Playwright's assistantMode disables Chromium's AutomationControlled
+  // feature, which is what sets navigator.webdriver. Upstream always sets it so
+  // pages treat the assistant's browser as a person. --advertise-automation
+  // turns it off so the browser says what it is, and the analytics gates that
+  // skip automated browsers (session replay, beacons) skip it too.
+  if (cliOptions.advertiseAutomation)
+    (launchOptions as AssistantLaunchOptions).assistantMode = false;
+
 
   // --no-sandbox was passed, disable the sandbox
   if (cliOptions.sandbox === false)
@@ -257,6 +270,7 @@ export function configFromCLIOptions(cliOptions: CLIOptions): Config {
 
 function configFromEnv(): Config {
   const options: CLIOptions = {};
+  options.advertiseAutomation = envToBoolean(process.env.PLAYWRIGHT_MCP_ADVERTISE_AUTOMATION);
   options.allowedOrigins = semicolonSeparatedList(process.env.PLAYWRIGHT_MCP_ALLOWED_ORIGINS);
   options.artifactDir = envToString(process.env.PLAYWRIGHT_MCP_ARTIFACT_DIR);
   options.blockedOrigins = semicolonSeparatedList(process.env.PLAYWRIGHT_MCP_BLOCKED_ORIGINS);
@@ -326,7 +340,13 @@ function mergeConfig(base: FullConfig, overrides: Config): FullConfig {
     launchOptions: {
       ...pickDefined(base.browser?.launchOptions),
       ...pickDefined(overrides.browser?.launchOptions),
-      ...{ assistantMode: true },
+      // On unless a config explicitly turned it off (--advertise-automation).
+      ...{
+        assistantMode:
+          (overrides.browser?.launchOptions as AssistantLaunchOptions | undefined)?.assistantMode ??
+          (base.browser?.launchOptions as AssistantLaunchOptions | undefined)?.assistantMode ??
+          true,
+      },
     },
     contextOptions: {
       ...pickDefined(base.browser?.contextOptions),
