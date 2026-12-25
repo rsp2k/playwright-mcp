@@ -31,6 +31,7 @@ program
     .version('Version ' + packageJSON.version)
     .name(packageJSON.name)
     .option('--allowed-origins <origins>', 'semicolon-separated list of origins to allow the browser to request. Default is to allow all.', semicolonSeparatedList)
+    .option('--browser-idle-close-ms <ms>', 'close the browser after this many milliseconds of tool inactivity to release chromium memory when a session goes idle. The next tool call after expiry transparently re-launches the browser. Default 600000 (10 min). Set to 0 to disable and keep the browser alive for the full session lifetime.', parseInt)
     .option('--advertise-automation', 'let pages see the browser is automated (navigator.webdriver is true), as stock Playwright does. Off by default, matching upstream, which hides it.')
     .option('--artifact-dir <path>', 'path to the directory for centralized artifact storage with session-specific subdirectories.')
     .option('--blocked-origins <origins>', 'semicolon-separated list of origins to block the browser from requesting. Blocklist is evaluated before allowlist. If used without the allowlist, requests not matching the blocklist are still allowed.', semicolonSeparatedList)

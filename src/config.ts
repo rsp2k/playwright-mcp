@@ -34,6 +34,7 @@ export type CLIOptions = {
   blockServiceWorkers?: boolean;
   browser?: string;
   browserArgs?: string[];
+  browserIdleCloseMs?: number;
   caps?: string[];
   cdpEndpoint?: string;
   config?: string;
@@ -90,6 +91,12 @@ const defaultConfig: FullConfig = {
   maxSnapshotTokens: 10000,
   differentialSnapshots: false,
   differentialMode: 'semantic' as const,
+  // Close an idle browser after 10 minutes of no tool activity. Each tool
+  // call resets the timer; the next call after expiry transparently
+  // re-launches. Set to 0 via --browser-idle-close-ms=0 or
+  // PLAYWRIGHT_MCP_BROWSER_IDLE_CLOSE_MS=0 to disable and keep the browser
+  // alive for the full session (prior behavior).
+  browserIdleCloseMs: 10 * 60 * 1000,
 };
 
 type BrowserUserConfig = NonNullable<Config['browser']>;
@@ -109,6 +116,7 @@ export type FullConfig = Config & {
   differentialSnapshots: boolean;
   differentialMode: 'semantic' | 'simple' | 'both';
   consoleOutputFile?: string;
+  browserIdleCloseMs: number;
 };
 
 export async function resolveConfig(config: Config): Promise<FullConfig> {
@@ -263,7 +271,8 @@ export function configFromCLIOptions(cliOptions: CLIOptions): Config {
     differentialSnapshots: cliOptions.noDifferentialSnapshots ? false : cliOptions.differentialSnapshots,
     differentialMode: cliOptions.differentialMode || 'semantic',
     consoleOutputFile: cliOptions.consoleOutputFile,
-  };
+    browserIdleCloseMs: cliOptions.browserIdleCloseMs,
+  } as Config;
 
   return result;
 }
@@ -295,6 +304,7 @@ function configFromEnv(): Config {
   options.maxSnapshotTokens = envToNumber(process.env.PLAYWRIGHT_MCP_MAX_SNAPSHOT_TOKENS);
   options.differentialSnapshots = envToBoolean(process.env.PLAYWRIGHT_MCP_DIFFERENTIAL_SNAPSHOTS);
   options.consoleOutputFile = envToString(process.env.PLAYWRIGHT_MCP_CONSOLE_OUTPUT_FILE);
+  options.browserIdleCloseMs = envToNumber(process.env.PLAYWRIGHT_MCP_BROWSER_IDLE_CLOSE_MS);
   options.sandbox = envToBoolean(process.env.PLAYWRIGHT_MCP_SANDBOX);
   options.outputDir = envToString(process.env.PLAYWRIGHT_MCP_OUTPUT_DIR);
   options.port = envToNumber(process.env.PLAYWRIGHT_MCP_PORT);

@@ -22,8 +22,8 @@ const close = defineTool({
 
   schema: {
     name: 'browser_close',
-    title: 'Close browser',
-    description: 'Close the page',
+    title: 'Close browser context (and browser if this was the last context)',
+    description: 'Close the current browser context, which closes ALL tabs in it. When this is the last/only context (the default for isolated-mode sessions), the underlying chromium process is also terminated, freeing its memory. A subsequent navigation transparently relaunches the browser. This tool is NOT the same as closing a single tab: for that use the tab-level tools instead. The server also auto-closes an idle browser after `browserIdleCloseMs` of inactivity (default 10min).',
     inputSchema: z.object({}),
     type: 'readOnly',
   },
@@ -31,7 +31,7 @@ const close = defineTool({
   handle: async (context, params, response) => {
     await context.closeBrowserContext();
     response.setIncludeTabs();
-    response.addCode(`await page.close()`);
+    response.addCode(`await context.close(); // and browser.close() if last context`);
   },
 });
 

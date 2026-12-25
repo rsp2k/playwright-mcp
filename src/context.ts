@@ -70,6 +70,11 @@ export class Context {
 
   private static _allContexts: Set<Context> = new Set();
   private _closeBrowserContextPromise: Promise<void> | undefined;
+  // Idle-close timer. Reset before every MCP tool call and re-scheduled
+  // after. Expires with closeBrowserContext() to release chromium when a
+  // session walks away. The timer is .unref()'d so it does not keep the
+  // Node event loop alive on its own.
+  private _idleCloseTimer: NodeJS.Timeout | undefined;
 
   // Session isolation properties
   readonly sessionId: string;
@@ -301,7 +306,38 @@ export class Context {
     this._closeBrowserContextPromise = undefined;
   }
 
+  // Cancel any pending idle-close timer. Called before dispatching a tool,
+  // and whenever the browser context goes away for other reasons.
+  cancelIdleClose() {
+    if (this._idleCloseTimer) {
+      clearTimeout(this._idleCloseTimer);
+      this._idleCloseTimer = undefined;
+    }
+  }
+
+  // Schedule an idle close, replacing any prior scheduled one. Called after
+  // every tool dispatch. No-op when browserIdleCloseMs is 0 (disabled) or
+  // there is no open browser context to close.
+  scheduleIdleClose() {
+    this.cancelIdleClose();
+    const ms = this.config.browserIdleCloseMs;
+    if (!ms || ms <= 0)
+      return;
+    if (!this._browserContextPromise)
+      return;
+    this._idleCloseTimer = setTimeout(() => {
+      testDebug(`idle-close timer fired after ${ms}ms; releasing browser`);
+      this._idleCloseTimer = undefined;
+      void this.closeBrowserContext();
+    }, ms);
+    // unref so the timer never keeps the Node event loop alive by itself;
+    // the server exits cleanly on SIGTERM without waiting for the timeout.
+    this._idleCloseTimer.unref?.();
+  }
+
   private async _closeBrowserContextImpl() {
+    // Any pending idle-close is redundant once we are actively closing.
+    this.cancelIdleClose();
     if (!this._browserContextPromise)
       return;
 

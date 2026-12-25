@@ -93,6 +93,11 @@ export class BrowserServerBackend implements ServerBackend {
     let errorMessage: string | undefined;
     let artifactPath: string | undefined;
 
+    // Cancel any pending idle-close before running the tool. Rescheduled
+    // in the finally below so a long-running tool cannot have the browser
+    // yanked out from under it mid-call.
+    this._context.cancelIdleClose();
+
     try {
       await tool.handle(this._context, parsedArguments, response);
 
@@ -115,6 +120,12 @@ export class BrowserServerBackend implements ServerBackend {
       toolResult = 'error';
       errorMessage = String(error);
     }
+
+    // Reschedule the idle-close now that this tool call has finished.
+    // If no browser is open, scheduleIdleClose is a no-op. If
+    // browserIdleCloseMs is 0, same. Otherwise this starts the countdown
+    // until the browser gets reclaimed for lack of activity.
+    this._context.scheduleIdleClose();
 
     // Log the tool call if artifact manager is available
     if (this._sessionId) {

@@ -159,4 +159,16 @@ export type Config = {
    * Useful for debugging and monitoring browser activity.
    */
   consoleOutputFile?: string;
+
+  /**
+   * Close the browser after this many milliseconds of tool inactivity to
+   * release chromium's memory when a session goes idle. Any MCP tool call
+   * resets the timer; a subsequent call after expiry transparently
+   * re-launches the browser (small latency cost).
+   *
+   * Default is 600000 (10 minutes). Set to 0 to disable and keep the browser
+   * alive for the full lifetime of the session (prior behavior; useful if
+   * launch latency matters more than memory).
+   */
+  browserIdleCloseMs?: number;
 };
